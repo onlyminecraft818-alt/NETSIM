@@ -1,0 +1,240 @@
+@import 'tailwindcss';
+@import '@xyflow/react/style.css';
+
+/* Class based dark mode: the `dark` class is set on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Semantic design tokens. Components use these instead of fixed colors so the
+ * whole interface follows the active theme. The variables are redefined under
+ * `.dark` below.
+ *
+ * Every text color reaches at least 4.5:1 on every surface of its theme
+ * (checked with scripts/netsim_contrast.py).
+ */
+@theme inline {
+  --color-app: var(--ns-app);
+  --color-surface: var(--ns-surface);
+  --color-surface-alt: var(--ns-surface-alt);
+  --color-raised: var(--ns-raised);
+  --color-line: var(--ns-line);
+  --color-line-strong: var(--ns-line-strong);
+  --color-ink: var(--ns-ink);
+  --color-ink-muted: var(--ns-ink-muted);
+  --color-ink-subtle: var(--ns-ink-subtle);
+  --color-accent: var(--ns-accent);
+  --color-accent-contrast: var(--ns-accent-contrast);
+  --color-accent-strong: var(--ns-accent-strong);
+  --color-success: var(--ns-success);
+  --color-warning: var(--ns-warning);
+  --color-danger: var(--ns-danger);
+  --shadow-card: var(--ns-shadow-card);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+:root {
+  /* Width of the permanent sidebar from the `lg` breakpoint. */
+  --ns-sidebar-width: 296px;
+
+  color-scheme: light;
+
+  --ns-app: #eef2f7;
+  --ns-surface: #ffffff;
+  --ns-surface-alt: #f6f8fb;
+  --ns-raised: #e9eef5;
+  --ns-line: #dbe2ec;
+  --ns-line-strong: #b8c4d5;
+  --ns-ink: #0f1b2d;
+  --ns-ink-muted: #4b5a70;
+  --ns-ink-subtle: #5d6b7f;
+  --ns-accent: #0d6982;
+  --ns-accent-contrast: #ffffff;
+  --ns-accent-strong: #1d4ed8;
+  --ns-success: #136e35;
+  --ns-warning: #9b4808;
+  --ns-danger: #b91c1c;
+  --ns-shadow-card: 0 1px 2px rgb(15 27 45 / 0.06), 0 1px 3px rgb(15 27 45 / 0.08);
+  --ns-flow-bg: #f3f6fa;
+  --ns-flow-grid: #d3dbe6;
+  --ns-flow-edge: #5b7ea6;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --ns-app: #070c17;
+  --ns-surface: #0d1524;
+  --ns-surface-alt: #111b2e;
+  --ns-raised: #18243c;
+  --ns-line: #1e2b45;
+  --ns-line-strong: #30405f;
+  --ns-ink: #e3eaf4;
+  --ns-ink-muted: #9aa9c0;
+  --ns-ink-subtle: #808ea4;
+  --ns-accent: #22d3ee;
+  --ns-accent-contrast: #04252b;
+  --ns-accent-strong: #60a5fa;
+  --ns-success: #34d399;
+  --ns-warning: #fbbf24;
+  --ns-danger: #f87171;
+  --ns-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --ns-flow-bg: #090f1c;
+  --ns-flow-grid: #18243a;
+  --ns-flow-edge: #4f81b8;
+}
+
+@layer base {
+  html {
+    height: 100%;
+  }
+
+  body {
+    min-height: 100%;
+    margin: 0;
+    background-color: var(--ns-app);
+    color: var(--ns-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--ns-accent) 30%, transparent);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ns-line-strong) transparent;
+  }
+}
+
+/* Keyboard focus ring shared by every interactive control. */
+@utility focus-ring {
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--ns-accent);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Reduced motion. Activated by the user setting (`data-reduce-motion`) and by
+ * the operating system preference. Unlayered so it also covers the canvas
+ * animations of React Flow.
+ */
+[data-reduce-motion='true'] *,
+  [data-reduce-motion='true'] *::before,
+  [data-reduce-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * React Flow theme. React Flow reads these variables on the `.react-flow`
+ * element; they inherit from this wrapper.
+ */
+.netsim-flow {
+  --xy-background-color: var(--ns-flow-bg);
+  --xy-background-pattern-lines-color: var(--ns-flow-grid);
+  --xy-background-pattern-dots-color: var(--ns-flow-grid);
+  --xy-background-pattern-cross-color: var(--ns-flow-grid);
+  --xy-edge-stroke: var(--ns-flow-edge);
+  --xy-edge-stroke-selected: var(--ns-accent);
+  --xy-edge-stroke-width: 2;
+  --xy-connectionline-stroke: var(--ns-accent);
+  --xy-handle-background-color: var(--ns-accent);
+  --xy-handle-border-color: var(--ns-surface);
+  --xy-node-color: var(--ns-ink);
+  --xy-controls-button-background-color: var(--ns-surface);
+  --xy-controls-button-background-color-hover: var(--ns-raised);
+  --xy-controls-button-color: var(--ns-ink-muted);
+  --xy-controls-button-color-hover: var(--ns-ink);
+  --xy-controls-button-border-color: var(--ns-line);
+  --xy-controls-box-shadow: var(--ns-shadow-card);
+  --xy-minimap-background-color: var(--ns-surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--ns-flow-bg) 65%, transparent);
+  --xy-minimap-node-background-color: var(--ns-flow-edge);
+  --xy-attribution-background-color: transparent;
+}
+
+.netsim-flow .react-flow__handle {
+  width: 2px;
+  height: 2px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  opacity: 0;
+}
+
+.netsim-flow .react-flow__controls,
+.netsim-flow .react-flow__minimap {
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.netsim-flow .react-flow__minimap {
+  border: 1px solid var(--ns-line);
+}
+
+.netsim-flow .react-flow__attribution {
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+/* Padding enlarges the link to a click target of at least 24 px in height. */
+.netsim-flow .react-flow__attribution a {
+  padding: 7px 4px;
+  color: var(--ns-ink-subtle);
+}
+
+/* Editable workspace canvas: connection handles appear on hover; link status styling. */
+.netsim-editor .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  border: 2px solid var(--ns-surface);
+  background: var(--ns-accent);
+  transition: opacity 120ms ease;
+}
+.netsim-editor .react-flow__node:hover .react-flow__handle,
+.netsim-editor .react-flow__node.selected .react-flow__handle,
+.netsim-editor .react-flow__handle.connectingfrom,
+.netsim-editor .react-flow__handle.connectingto {
+  opacity: 1;
+}
+.netsim-editor .react-flow__node {
+  cursor: grab;
+}
+.netsim-editor .netsim-edge-down .react-flow__edge-path {
+  stroke: var(--ns-danger);
+  stroke-dasharray: 6 5;
+}
+.netsim-editor .netsim-edge-wireless .react-flow__edge-path {
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+.netsim-editor .react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 3.5;
+}

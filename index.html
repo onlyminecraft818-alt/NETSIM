@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="NETSIM is a browser-based network simulator for learning computer networking: build topologies, configure devices and follow packets through the network."
+    />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>NETSIM &mdash; Network Infrastructure &amp; Packet Simulator</title>
+    <script>
+      // Applies the saved theme before the first paint to avoid a flash of the wrong theme.
+      // The storage key and the stored shape must match src/lib/storageKeys.ts and
+      // src/features/settings/settingsStore.ts (guarded by src/__tests__/themeBootstrap.test.ts).
+      ;(function () {
+        try {
+          var raw = window.localStorage.getItem('netsim.settings.v1')
+          var saved = raw ? JSON.parse(raw) : null
+          // Only version 1 is read; any other value is left to the application, which replaces it with the defaults.
+          var theme = saved && saved.version === 1 && saved.value && saved.value.theme
+          var preference =
+            theme === 'light' || theme === 'dark' || theme === 'system' ? theme : 'dark'
+          var dark =
+            preference === 'dark' ||
+            (preference === 'system' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.classList.toggle('dark', dark)
+        } catch (error) {
+          document.documentElement.classList.add('dark')
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
