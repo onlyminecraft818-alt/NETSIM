@@ -2,16 +2,22 @@ import { createDemoTopology, DEMO_NETWORK_NAME } from '../../engine/topology/dem
 import {
   addConnection,
   addDevice,
+  clearInterfaceConfig,
+  clearManagementConfig,
   emptyTopology,
   moveDevices,
   removeConnection,
   removeDevice,
   renameDevice,
   setDeviceStatus,
+  setInterfaceEnabled,
+  updateInterfaceConfig,
+  updateManagementConfig,
+  type ConfigUpdateResult,
   type PortChoice,
 } from '../../engine/topology/operations'
-import { describeEndpoint, findDevice } from '../../engine/topology/selectors'
-import type { Connection, Device, DeviceType, Point, Topology } from '../../engine/types'
+import { describeEndpoint, findDevice, findInterface } from '../../engine/topology/selectors'
+import type { Connection, Device, DeviceType, InterfaceConfig, ManagementConfig, Point, Topology } from '../../engine/types'
 import { createStore, type Store } from '../../lib/store'
 import type { SafeStorage } from '../../lib/storage'
 import type { LogStore } from '../logs/logStore'
@@ -159,6 +165,73 @@ export class TopologyStore {
     if (!device || next === this.topology) return
     this.commit(next)
     this.log('info', `${device.name} is now ${status}.`)
+  }
+
+  /* ---------- configuration ---------- */
+
+  setInterfaceEnabled(deviceId: string, interfaceId: string, enabled: boolean): void {
+    const device = findDevice(this.topology, deviceId)
+    const networkInterface = findInterface(device, interfaceId)
+    const next = setInterfaceEnabled(this.topology, deviceId, interfaceId, enabled)
+    if (!device || !networkInterface || next === this.topology) return
+    this.commit(next)
+    this.log('info', `${device.name} · ${networkInterface.name} ${enabled ? 'enabled' : 'disabled'}.`)
+  }
+
+  updateInterfaceConfig(deviceId: string, interfaceId: string, config: InterfaceConfig): Exclude<ConfigUpdateResult, { topology: Topology }> | { ok: true } {
+    const device = findDevice(this.topology, deviceId)
+    const networkInterface = findInterface(device, interfaceId)
+    const result = updateInterfaceConfig(this.topology, deviceId, interfaceId, config)
+    if (!result.ok) {
+      this.log('warning', 'Interface configuration rejected.', result.message)
+      return { ok: false, message: result.message, errors: result.errors }
+    }
+    const prev = device?.config.interfaces[interfaceId]
+    const next = findDevice(result.topology, deviceId)?.config.interfaces[interfaceId]
+    if (JSON.stringify(prev) !== JSON.stringify(next)) {
+      this.commit(result.topology)
+      if (device && networkInterface) {
+        const detail = next?.ipv4Address ? `${next.ipv4Address}${next.subnetMask ? ` / ${next.subnetMask}` : ''}` : undefined
+        this.log('success', `Saved configuration for ${device.name} · ${networkInterface.name}.`, detail)
+      }
+    }
+    return { ok: true }
+  }
+
+  clearInterfaceConfig(deviceId: string, interfaceId: string): void {
+    const device = findDevice(this.topology, deviceId)
+    const networkInterface = findInterface(device, interfaceId)
+    const next = clearInterfaceConfig(this.topology, deviceId, interfaceId)
+    if (!device || !networkInterface || next === this.topology) return
+    this.commit(next)
+    this.log('info', `Cleared configuration for ${device.name} · ${networkInterface.name}.`)
+  }
+
+  updateManagementConfig(deviceId: string, config: ManagementConfig): Exclude<ConfigUpdateResult, { topology: Topology }> | { ok: true } {
+    const device = findDevice(this.topology, deviceId)
+    const result = updateManagementConfig(this.topology, deviceId, config)
+    if (!result.ok) {
+      this.log('warning', 'Management configuration rejected.', result.message)
+      return { ok: false, message: result.message, errors: result.errors }
+    }
+    const prev = device?.config.management
+    const next = findDevice(result.topology, deviceId)?.config.management
+    if (JSON.stringify(prev) !== JSON.stringify(next)) {
+      this.commit(result.topology)
+      if (device) {
+        const detail = next?.ipv4Address ? `${next.ipv4Address}${next.subnetMask ? ` / ${next.subnetMask}` : ''}` : undefined
+        this.log('success', `Saved management configuration for ${device.name}.`, detail)
+      }
+    }
+    return { ok: true }
+  }
+
+  clearManagementConfig(deviceId: string): void {
+    const device = findDevice(this.topology, deviceId)
+    const next = clearManagementConfig(this.topology, deviceId)
+    if (!device || next === this.topology) return
+    this.commit(next)
+    this.log('info', `Cleared management configuration for ${device.name}.`)
   }
 
   /** Live position update while a device is dragged: no history entry and no save until `endDrag`. */

@@ -246,3 +246,56 @@ export function createDeviceInterfaces(type: DeviceType, deviceOrdinal: number):
     macAddress: macAddressFor(deviceOrdinal, index + 1),
   }))
 }
+
+/**
+ * Creates ports for a newly added device while guaranteeing every MAC address
+ * is unique against `existingMacs` (case-insensitive). Uses the locally
+ * administered `02:00:00:xx:yy:zz` range.
+ */
+export function createUniqueDeviceInterfaces(
+  type: DeviceType,
+  existingMacs: ReadonlySet<string>,
+  startOrdinal = 1,
+): DeviceInterface[] {
+  const taken = new Set(Array.from(existingMacs, (mac) => mac.toLowerCase()))
+  let deviceOrdinal = Math.max(1, Math.floor(startOrdinal))
+
+  // Pick a device ordinal whose primary interface slot is free, then verify each port.
+  const templates = DEVICE_CATALOG[type].interfaces
+  while (deviceOrdinal < 255) {
+    const candidate = macAddressFor(deviceOrdinal, 1)
+    if (!taken.has(candidate)) break
+    deviceOrdinal += 1
+  }
+
+  return templates.map((template, index) => {
+    let mac = macAddressFor(deviceOrdinal, index + 1)
+    if (taken.has(mac)) {
+      // Fallback search across the 24-bit locally administered suffix space.
+      let suffix = 1
+      while (suffix <= 0xffffff) {
+        const candidate = formatMacAddress([
+          0x02,
+          0,
+          0,
+          (suffix >>> 16) & 0xff,
+          (suffix >>> 8) & 0xff,
+          suffix & 0xff,
+        ])
+        if (!taken.has(candidate)) {
+          mac = candidate
+          break
+        }
+        suffix += 1
+      }
+    }
+    taken.add(mac)
+    return {
+      id: template.id,
+      name: template.name,
+      kind: template.kind,
+      status: 'down',
+      macAddress: mac,
+    }
+  })
+}

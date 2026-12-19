@@ -263,3 +263,72 @@ describe('TopologyStore: persistence', () => {
     expect(new TopologyStore(first.storage).topology.devices).toHaveLength(1)
   })
 })
+
+describe('TopologyStore: Phase 3 configuration', () => {
+  it('supports undo, redo, and persistence for interface and management configuration', () => {
+    const first = makeStore()
+    const pc = first.store.addDevice('pc', at(0))
+    const sw = first.store.addDevice('switch-l2', at(200))
+    first.store.connect(pc.id, sw.id)
+
+    const ipResult = first.store.updateInterfaceConfig(pc.id, 'eth0', {
+      ipv4Address: '192.168.1.10',
+      subnetMask: '255.255.255.0',
+      defaultGateway: '192.168.1.1',
+      description: 'Primary NIC',
+    })
+    expect(ipResult.ok).toBe(true)
+
+    const mgmtResult = first.store.updateManagementConfig(sw.id, {
+      ipv4Address: '192.168.1.2',
+      subnetMask: '255.255.255.0',
+    })
+    expect(mgmtResult.ok).toBe(true)
+
+    // Persists across store reload
+    const reloaded = new TopologyStore(first.storage)
+    expect(reloaded.topology.devices.find((d) => d.id === pc.id)?.config.interfaces.eth0).toEqual({
+      ipv4Address: '192.168.1.10',
+      subnetMask: '255.255.255.0',
+      defaultGateway: '192.168.1.1',
+      description: 'Primary NIC',
+    })
+    expect(reloaded.topology.devices.find((d) => d.id === sw.id)?.config.management).toEqual({
+      ipv4Address: '192.168.1.2',
+      subnetMask: '255.255.255.0',
+    })
+
+    // Undo/redo management config
+    first.store.undo()
+    expect(first.store.topology.devices.find((d) => d.id === sw.id)?.config.management).toBeUndefined()
+    first.store.redo()
+    expect(first.store.topology.devices.find((d) => d.id === sw.id)?.config.management?.ipv4Address).toBe('192.168.1.2')
+
+    // Interface disable/enable is undoable and updates link state
+    first.store.setInterfaceEnabled(pc.id, 'eth0', false)
+    expect(first.store.topology.connections[0]?.status).toBe('down')
+    first.store.undo()
+    expect(first.store.topology.connections[0]?.status).toBe('up')
+    first.store.redo()
+    expect(first.store.topology.connections[0]?.status).toBe('down')
+  })
+
+  it('rejects duplicate IP configuration without modifying history', () => {
+    const { store } = makeStore()
+    const pc1 = store.addDevice('pc', at(0))
+    const pc2 = store.addDevice('pc', at(200))
+    expect(
+      store.updateInterfaceConfig(pc1.id, 'eth0', {
+        ipv4Address: '10.0.0.10',
+        subnetMask: '255.255.255.0',
+      }).ok,
+    ).toBe(true)
+    const pastBefore = store.getState().past.length
+    const rejected = store.updateInterfaceConfig(pc2.id, 'eth0', {
+      ipv4Address: '10.0.0.10',
+      subnetMask: '255.255.255.0',
+    })
+    expect(rejected.ok).toBe(false)
+    expect(store.getState().past.length).toBe(pastBefore)
+  })
+})

@@ -40,13 +40,26 @@ function decodeConfig(raw: unknown): Device['config'] {
     for (const [id, value] of Object.entries(raw.interfaces)) {
       if (!isRecord(value)) continue
       interfaces[id] = {
-        ...(typeof value.ipv4Address === 'string' ? { ipv4Address: value.ipv4Address } : {}),
-        ...(typeof value.subnetMask === 'string' ? { subnetMask: value.subnetMask } : {}),
-        ...(typeof value.defaultGateway === 'string' ? { defaultGateway: value.defaultGateway } : {}),
+        ...(typeof value.ipv4Address === 'string' && value.ipv4Address.trim().length > 0 ? { ipv4Address: value.ipv4Address.trim() } : {}),
+        ...(typeof value.subnetMask === 'string' && value.subnetMask.trim().length > 0 ? { subnetMask: value.subnetMask.trim() } : {}),
+        ...(typeof value.defaultGateway === 'string' && value.defaultGateway.trim().length > 0 ? { defaultGateway: value.defaultGateway.trim() } : {}),
+        ...(typeof value.description === 'string' && value.description.trim().length > 0 ? { description: value.description.trim() } : {}),
       }
     }
   }
-  return { interfaces }
+  const config: Device['config'] = { interfaces }
+  if (isRecord(raw) && isRecord(raw.management)) {
+    const mgmt = raw.management
+    const decodedMgmt = {
+      ...(typeof mgmt.ipv4Address === 'string' && mgmt.ipv4Address.trim().length > 0 ? { ipv4Address: mgmt.ipv4Address.trim() } : {}),
+      ...(typeof mgmt.subnetMask === 'string' && mgmt.subnetMask.trim().length > 0 ? { subnetMask: mgmt.subnetMask.trim() } : {}),
+      ...(typeof mgmt.defaultGateway === 'string' && mgmt.defaultGateway.trim().length > 0 ? { defaultGateway: mgmt.defaultGateway.trim() } : {}),
+    }
+    if (Object.keys(decodedMgmt).length > 0) {
+      config.management = decodedMgmt
+    }
+  }
+  return config
 }
 
 function decodeDevice(raw: unknown): Device | null {

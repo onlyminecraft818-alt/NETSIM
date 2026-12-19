@@ -3,10 +3,26 @@
  * topology and returns a new one (or a rejection); nothing is mutated, which
  * keeps undo/redo snapshots safe and the functions easy to test.
  */
-import { createDeviceInterfaces, DEVICE_CATALOG, getDeviceCatalogEntry } from '../catalog/deviceCatalog'
-import type { Connection, ConnectionType, Device, DeviceInterface, DeviceType, Point, Topology } from '../types'
+import { createUniqueDeviceInterfaces, DEVICE_CATALOG, getDeviceCatalogEntry } from '../catalog/deviceCatalog'
+import { getDeviceConfigCapabilities } from '../config/capabilities'
+import {
+  validateInterfaceConfig,
+  validateManagementConfig,
+  type ConfigFieldErrors,
+} from '../config/validation'
+import type {
+  Connection,
+  ConnectionType,
+  Device,
+  DeviceInterface,
+  DeviceType,
+  InterfaceConfig,
+  ManagementConfig,
+  Point,
+  Topology,
+} from '../types'
 import { createId } from '../../lib/id'
-import { connectionsForDevice, findDevice, usesInterface } from './selectors'
+import { connectionsForDevice, findDevice, findInterface, usesInterface } from './selectors'
 
 export const MAX_DEVICE_NAME_LENGTH = 32
 
@@ -46,15 +62,24 @@ function reject(code: ConnectionRejectionCode, message: string): ConnectionRejec
 /* ---------- link state ---------- */
 
 /**
- * Recomputes derived state: a connection is `up` when both devices are online,
- * and an interface is `up` only when it has an `up` connection. Interfaces the
- * user disabled stay `disabled`. Always run after structural changes so the
+ * Recomputes derived state: a connection is `up` only when both devices are
+ * online and neither endpoint interface is `disabled`. An interface is `up`
+ * only when it has an `up` connection. Interfaces the user disabled stay
+ * `disabled`. Always run after structural or interface-state changes so the
  * visual state and the data model cannot drift apart.
  */
 export function recomputeLinkState(topology: Topology): Topology {
-  const online = new Map(topology.devices.map((device) => [device.id, device.status === 'online']))
+  const devicesById = new Map(topology.devices.map((device) => [device.id, device]))
+  const isEndpointReady = (deviceId: string, interfaceId: string): boolean => {
+    const device = devicesById.get(deviceId)
+    if (!device || device.status !== 'online') return false
+    const networkInterface = device.interfaces.find((candidate) => candidate.id === interfaceId)
+    return networkInterface !== undefined && networkInterface.status !== 'disabled'
+  }
   const connections = topology.connections.map((connection) => {
-    const up = online.get(connection.sourceDeviceId) === true && online.get(connection.destinationDeviceId) === true
+    const up =
+      isEndpointReady(connection.sourceDeviceId, connection.sourceInterfaceId) &&
+      isEndpointReady(connection.destinationDeviceId, connection.destinationInterfaceId)
     const status: Connection['status'] = up ? 'up' : 'down'
     return connection.status === status ? connection : { ...connection, status }
   })
@@ -90,6 +115,16 @@ function nextOrdinal(topology: Topology): number {
   return topology.devices.length + 1
 }
 
+function collectExistingMacs(topology: Topology): Set<string> {
+  const macs = new Set<string>()
+  for (const device of topology.devices) {
+    for (const networkInterface of device.interfaces) {
+      macs.add(networkInterface.macAddress.toLowerCase())
+    }
+  }
+  return macs
+}
+
 /** Adds a new device of `type` at `position`. Returns the new topology and the device. */
 export function addDevice(
   topology: Topology,
@@ -103,7 +138,7 @@ export function addDevice(
     type,
     position: { x: Math.round(safe.x), y: Math.round(safe.y) },
     status: 'online',
-    interfaces: createDeviceInterfaces(type, nextOrdinal(topology)),
+    interfaces: createUniqueDeviceInterfaces(type, collectExistingMacs(topology), nextOrdinal(topology)),
     config: { interfaces: {} },
     origin: 'user',
   }
@@ -304,6 +339,179 @@ export function addConnection(
 export function removeConnection(topology: Topology, connectionId: string): Topology {
   if (!topology.connections.some((connection) => connection.id === connectionId)) return topology
   return recomputeLinkState({ ...topology, connections: topology.connections.filter((connection) => connection.id !== connectionId) })
+}
+
+/* ---------- Phase 3: device & interface configuration ---------- */
+
+export type ConfigUpdateResult =
+  | { ok: true; topology: Topology }
+  | { ok: false; message: string; errors: ConfigFieldErrors }
+
+function normalizeOptional(value: string | undefined): string | undefined {
+  const trimmed = (value ?? '').trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+/**
+ * Administratively enables or disables a device interface.
+ * Disabling an interface brings any attached connection `down`; re-enabling
+ * restores the connection if the peer interface is also enabled and both devices are online.
+ */
+export function setInterfaceEnabled(
+  topology: Topology,
+  deviceId: string,
+  interfaceId: string,
+  enabled: boolean,
+): Topology {
+  const device = findDevice(topology, deviceId)
+  const networkInterface = findInterface(device, interfaceId)
+  if (!device || !networkInterface) return topology
+
+  const currentlyEnabled = networkInterface.status !== 'disabled'
+  if (currentlyEnabled === enabled) return topology
+
+  const nextStatus: DeviceInterface['status'] = enabled ? 'down' : 'disabled'
+  const devices = topology.devices.map((candidate) => {
+    if (candidate.id !== deviceId) return candidate
+    return {
+      ...candidate,
+      interfaces: candidate.interfaces.map((iface) =>
+        iface.id === interfaceId ? { ...iface, status: nextStatus } : iface,
+      ),
+    }
+  })
+  return recomputeLinkState({ ...topology, devices })
+}
+
+/**
+ * Validates and saves configuration for a single interface.
+ * Rejects invalid IPv4 addresses, invalid subnet masks, invalid gateways,
+ * duplicate IPs across the topology, and overly long descriptions.
+ */
+export function updateInterfaceConfig(
+  topology: Topology,
+  deviceId: string,
+  interfaceId: string,
+  rawConfig: InterfaceConfig,
+): ConfigUpdateResult {
+  const device = findDevice(topology, deviceId)
+  const networkInterface = findInterface(device, interfaceId)
+  if (!device || !networkInterface) {
+    return { ok: false, message: 'The selected device or interface no longer exists.', errors: {} }
+  }
+
+  const capabilities = getDeviceConfigCapabilities(device.type)
+  const normalized: InterfaceConfig = {
+    ...(capabilities.interfaceIpv4 && normalizeOptional(rawConfig.ipv4Address)
+      ? { ipv4Address: normalizeOptional(rawConfig.ipv4Address) }
+      : {}),
+    ...(capabilities.interfaceIpv4 && normalizeOptional(rawConfig.subnetMask)
+      ? { subnetMask: normalizeOptional(rawConfig.subnetMask) }
+      : {}),
+    ...(capabilities.defaultGateway && normalizeOptional(rawConfig.defaultGateway)
+      ? { defaultGateway: normalizeOptional(rawConfig.defaultGateway) }
+      : {}),
+    ...(normalizeOptional(rawConfig.description)
+      ? { description: normalizeOptional(rawConfig.description) }
+      : {}),
+  }
+
+  const errors = validateInterfaceConfig(normalized, {
+    topology,
+    deviceId,
+    interfaceId,
+    supportsGateway: capabilities.defaultGateway,
+  })
+  const firstError = Object.values(errors).find(Boolean)
+  if (firstError) {
+    return { ok: false, message: firstError, errors }
+  }
+
+  const hasFields = Object.keys(normalized).length > 0
+  const devices = topology.devices.map((candidate) => {
+    if (candidate.id !== deviceId) return candidate
+    const nextInterfaces = { ...candidate.config.interfaces }
+    if (hasFields) {
+      nextInterfaces[interfaceId] = normalized
+    } else {
+      delete nextInterfaces[interfaceId]
+    }
+    return { ...candidate, config: { ...candidate.config, interfaces: nextInterfaces } }
+  })
+  return { ok: true, topology: { ...topology, devices } }
+}
+
+/** Clears all saved configuration fields on a single interface. */
+export function clearInterfaceConfig(
+  topology: Topology,
+  deviceId: string,
+  interfaceId: string,
+): Topology {
+  const device = findDevice(topology, deviceId)
+  if (!device || !(interfaceId in device.config.interfaces)) return topology
+  const devices = topology.devices.map((candidate) => {
+    if (candidate.id !== deviceId) return candidate
+    const nextInterfaces = { ...candidate.config.interfaces }
+    delete nextInterfaces[interfaceId]
+    return { ...candidate, config: { ...candidate.config, interfaces: nextInterfaces } }
+  })
+  return { ...topology, devices }
+}
+
+/**
+ * Validates and saves device-level management IPv4 configuration
+ * (Layer 2/3 switches, firewalls, and access points).
+ */
+export function updateManagementConfig(
+  topology: Topology,
+  deviceId: string,
+  rawConfig: ManagementConfig,
+): ConfigUpdateResult {
+  const device = findDevice(topology, deviceId)
+  if (!device) {
+    return { ok: false, message: 'The selected device no longer exists.', errors: {} }
+  }
+  const capabilities = getDeviceConfigCapabilities(device.type)
+  if (!capabilities.management) {
+    return { ok: false, message: 'This device type does not support management IPv4 configuration.', errors: {} }
+  }
+
+  const normalized: ManagementConfig = {
+    ...(normalizeOptional(rawConfig.ipv4Address) ? { ipv4Address: normalizeOptional(rawConfig.ipv4Address) } : {}),
+    ...(normalizeOptional(rawConfig.subnetMask) ? { subnetMask: normalizeOptional(rawConfig.subnetMask) } : {}),
+    ...(normalizeOptional(rawConfig.defaultGateway) ? { defaultGateway: normalizeOptional(rawConfig.defaultGateway) } : {}),
+  }
+
+  const errors = validateManagementConfig(normalized, { topology, deviceId })
+  const firstError = Object.values(errors).find(Boolean)
+  if (firstError) {
+    return { ok: false, message: firstError, errors }
+  }
+
+  const hasFields = Object.keys(normalized).length > 0
+  const devices = topology.devices.map((candidate) => {
+    if (candidate.id !== deviceId) return candidate
+    if (hasFields) {
+      return { ...candidate, config: { ...candidate.config, management: normalized } }
+    }
+    const nextConfig = { ...candidate.config }
+    delete nextConfig.management
+    return { ...candidate, config: nextConfig }
+  })
+  return { ok: true, topology: { ...topology, devices } }
+}
+
+/** Clears device-level management IPv4 configuration. */
+export function clearManagementConfig(topology: Topology, deviceId: string): Topology {
+  const device = findDevice(topology, deviceId)
+  if (!device || !device.config.management) return topology
+  const devices = topology.devices.map((candidate) => {
+    if (candidate.id !== deviceId) return candidate
+    const nextConfig = { ...candidate.config }
+    delete nextConfig.management
+    return { ...candidate, config: nextConfig }
+  })
+  return { ...topology, devices }
 }
 
 /** The empty workspace. */

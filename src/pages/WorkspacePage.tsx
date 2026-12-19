@@ -105,7 +105,7 @@ function WorkspaceView() {
         </Notice>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[210px_minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[200px_minmax(0,1fr)_340px] xl:grid-cols-[210px_minmax(0,1fr)_360px]">
         <Card title="Devices" className="lg:order-1" bodyClassName="p-0">
           <DeviceToolbox onAdd={addAtCentre} />
         </Card>

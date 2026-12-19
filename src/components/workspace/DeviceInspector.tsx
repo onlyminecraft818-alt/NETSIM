@@ -3,13 +3,12 @@ import { Power, Trash2, Unplug } from 'lucide-react'
 import { getDeviceCatalogEntry } from '../../engine/catalog/deviceCatalog'
 import { CONNECTION_TYPE_LABELS, DEVICE_CATEGORY_LABELS } from '../../engine/topology/labels'
 import { MAX_DEVICE_NAME_LENGTH } from '../../engine/topology/operations'
-import { connectionsForDevice, describeEndpoint, findDevice, usesInterface } from '../../engine/topology/selectors'
-import type { Device, InterfaceStatus } from '../../engine/types'
+import { connectionsForDevice, describeEndpoint, findDevice } from '../../engine/topology/selectors'
+import type { Device } from '../../engine/types'
 import type { TopologyStore, TopologyState } from '../../features/topology/topologyStore'
-import { Badge, type BadgeTone } from '../ui/Badge'
+import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
-
-const INTERFACE_TONES: Record<InterfaceStatus, BadgeTone> = { up: 'success', down: 'neutral', disabled: 'warning' }
+import { ConfigurationSection } from './ConfigurationSection'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -109,7 +108,6 @@ export function DeviceInspector({ store, state }: DeviceInspectorProps) {
   const entry = getDeviceCatalogEntry(device.type)
   const links = connectionsForDevice(topology, device.id)
   const online = device.status === 'online'
-  const isEnd = entry.category === 'end'
 
   return (
     <div aria-label="Device inspector" role="region">
@@ -137,43 +135,8 @@ export function DeviceInspector({ store, state }: DeviceInspectorProps) {
         </Button>
       </Section>
 
-      <Section title={`Interfaces (${device.interfaces.length})`}>
-        <ul className="divide-y divide-line">
-          {device.interfaces.map((networkInterface) => {
-            const link = links.find((c) => usesInterface(c, device.id, networkInterface.id))
-            const peer = link
-              ? link.sourceDeviceId === device.id && link.sourceInterfaceId === networkInterface.id
-                ? describeEndpoint(topology, link.destinationDeviceId, link.destinationInterfaceId)
-                : describeEndpoint(topology, link.sourceDeviceId, link.sourceInterfaceId)
-              : null
-            return (
-              <li key={networkInterface.id} className="py-2 text-[13px]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-ink">{networkInterface.name}</span>
-                  <Badge tone={INTERFACE_TONES[networkInterface.status]}>{networkInterface.status}</Badge>
-                </div>
-                <p className="text-xs text-ink-subtle">{networkInterface.kind === 'wireless' ? 'Wireless' : 'Ethernet'} · <span className="font-mono">{networkInterface.macAddress}</span></p>
-                <p className="text-xs text-ink-muted">{peer ? `Connected to ${peer}` : 'Not connected'}</p>
-              </li>
-            )
-          })}
-        </ul>
-      </Section>
-
-      <Section title="Configuration">
-        <p className="mb-1 text-xs leading-5 text-ink-muted">Addressing fields are prepared for Phase 3 and cannot be edited yet.</p>
-        {device.interfaces.map((networkInterface) => {
-          const config = device.config.interfaces[networkInterface.id] ?? {}
-          return (
-            <dl key={networkInterface.id} aria-label={`${networkInterface.name} configuration`} className="border-b border-line py-1 last:border-b-0">
-              <dt className="sr-only">{networkInterface.name}</dt>
-              <Row label={`${networkInterface.name} IPv4`}>{config.ipv4Address ?? <span className="text-ink-subtle">Not configured</span>}</Row>
-              <Row label="Subnet mask">{config.subnetMask ?? <span className="text-ink-subtle">Not configured</span>}</Row>
-              {isEnd && <Row label="Default gateway">{config.defaultGateway ?? <span className="text-ink-subtle">Not configured</span>}</Row>}
-              <Row label="MAC address"><span className="font-mono text-xs">{networkInterface.macAddress}</span></Row>
-            </dl>
-          )
-        })}
+      <Section title={`Interfaces & Configuration (${device.interfaces.length})`}>
+        <ConfigurationSection key={device.id} device={device} topology={topology} store={store} />
       </Section>
 
       <Section title={`Connections (${links.length})`}>

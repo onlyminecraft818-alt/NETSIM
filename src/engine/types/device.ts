@@ -37,7 +37,7 @@ export interface DeviceInterface {
   macAddress: string
 }
 
-/** Interface settings filled in from Phase 3 onwards. All fields are optional until configured. */
+/** Interface settings configured in Phase 3. All fields are optional until configured. */
 export interface InterfaceConfig {
   /** IPv4 address in dotted-decimal notation. */
   ipv4Address?: string
@@ -45,15 +45,29 @@ export interface InterfaceConfig {
   subnetMask?: string
   /** IPv4 address of the default gateway (end devices only). */
   defaultGateway?: string
+  /** Optional operator label describing the interface or what it connects to. */
+  description?: string
+}
+
+/** Device-level management IPv4 configuration (switches, firewalls, access points). */
+export interface ManagementConfig {
+  /** IPv4 management address in dotted-decimal notation. */
+  ipv4Address?: string
+  /** Dotted-decimal subnet mask, e.g. `255.255.255.0`. */
+  subnetMask?: string
+  /** IPv4 address of the default gateway for management traffic. */
+  defaultGateway?: string
 }
 
 /**
- * Type-specific device settings. Phase 1 only defines the shape so later
- * phases can add configuration without changing the device model.
+ * Type-specific device settings stored inside topology state so undo/redo and
+ * localStorage persistence cover all device configuration.
  */
 export interface DeviceConfig {
   /** Settings keyed by interface id. */
   interfaces: Record<string, InterfaceConfig>
+  /** Optional management IPv4 settings for infrastructure devices. */
+  management?: ManagementConfig
 }
 
 /** A device placed on the workspace canvas. */

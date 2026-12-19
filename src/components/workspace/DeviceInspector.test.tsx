@@ -99,4 +99,75 @@ describe('DeviceInspector', () => {
     fireEvent.click(within(inspector).getByRole('button', { name: /Delete connection/ }))
     expect(store.topology.connections).toEqual([])
   })
+
+  it('configures IPv4, subnet mask, and gateway on a PC and rejects invalid input', () => {
+    const store = setup()
+    let pcId = ''
+    act(() => {
+      const pc = store.addDevice('pc', { x: 0, y: 0 })
+      store.selectDevice(pc.id)
+      pcId = pc.id
+    })
+
+    const form = screen.getByRole('form', { name: 'Ethernet0 configuration' })
+    const ipInput = within(form).getByLabelText('IPv4 address')
+    const maskInput = within(form).getByLabelText('Subnet mask')
+    const gwInput = within(form).getByLabelText('Default gateway')
+
+    // Invalid IPv4 is rejected with an inline error.
+    fireEvent.change(ipInput, { target: { value: '192.168.1.999' } })
+    fireEvent.change(maskInput, { target: { value: '255.255.255.0' } })
+    fireEvent.click(within(form).getByRole('button', { name: /Save/ }))
+    expect(within(form).getByRole('alert')).toHaveTextContent(/out of range/i)
+    expect(store.topology.devices.find((d) => d.id === pcId)?.config.interfaces.eth0).toBeUndefined()
+
+    // Valid configuration saves and shows feedback.
+    fireEvent.change(ipInput, { target: { value: '192.168.1.10' } })
+    fireEvent.change(gwInput, { target: { value: '192.168.1.1' } })
+    fireEvent.click(within(form).getByRole('button', { name: /Save/ }))
+    expect(store.topology.devices.find((d) => d.id === pcId)?.config.interfaces.eth0).toEqual({
+      ipv4Address: '192.168.1.10',
+      subnetMask: '255.255.255.0',
+      defaultGateway: '192.168.1.1',
+    })
+    expect(screen.getByText(/Valid · 1 IPv4 address configured/)).toBeInTheDocument()
+  })
+
+  it('disables and enables an interface and updates the attached link status', () => {
+    const store = setup()
+    act(() => {
+      const pc = store.addDevice('pc', { x: 0, y: 0 })
+      const sw = store.addDevice('switch-l2', { x: 200, y: 0 })
+      store.connect(pc.id, sw.id)
+      store.selectDevice(pc.id)
+    })
+
+    expect(store.topology.connections[0]?.status).toBe('up')
+    fireEvent.click(screen.getByRole('button', { name: 'Disable Ethernet0' }))
+    expect(store.topology.devices[0]?.interfaces[0]?.status).toBe('disabled')
+    expect(store.topology.connections[0]?.status).toBe('down')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Ethernet0' }))
+    expect(store.topology.devices[0]?.interfaces[0]?.status).toBe('up')
+    expect(store.topology.connections[0]?.status).toBe('up')
+  })
+
+  it('exposes management IPv4 configuration on a Layer 2 switch', () => {
+    const store = setup()
+    let swId = ''
+    act(() => {
+      const sw = store.addDevice('switch-l2', { x: 0, y: 0 })
+      store.selectDevice(sw.id)
+      swId = sw.id
+    })
+
+    const form = screen.getByRole('form', { name: 'Management configuration' })
+    fireEvent.change(within(form).getByLabelText('IPv4 address'), { target: { value: '192.168.10.2' } })
+    fireEvent.change(within(form).getByLabelText('Subnet mask'), { target: { value: '255.255.255.0' } })
+    fireEvent.click(within(form).getByRole('button', { name: /Save/ }))
+    expect(store.topology.devices.find((d) => d.id === swId)?.config.management).toEqual({
+      ipv4Address: '192.168.10.2',
+      subnetMask: '255.255.255.0',
+    })
+  })
 })

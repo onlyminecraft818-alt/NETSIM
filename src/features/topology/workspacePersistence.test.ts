@@ -76,4 +76,75 @@ describe('workspace persistence', () => {
     clearSavedWorkspace(storage)
     expect(loadWorkspace(storage, emptyTopology).status).toBe('empty')
   })
+
+  it('loads legacy Phase 1/2 saved topologies missing config, description, or management fields', () => {
+    const { storage, backing } = fresh()
+    const legacy = {
+      version: 1,
+      savedAt: 100,
+      topology: {
+        devices: [
+          {
+            id: 'legacy-pc',
+            name: 'PC-1',
+            type: 'pc',
+            position: { x: 10, y: 20 },
+            status: 'online',
+            interfaces: [
+              { id: 'eth0', name: 'Ethernet0', kind: 'ethernet', status: 'down', macAddress: '02:00:00:01:01:00' },
+            ],
+            // intentionally omit `config` to simulate older saved data
+          },
+          {
+            id: 'legacy-sw',
+            name: 'Switch-1',
+            type: 'switch-l2',
+            position: { x: 200, y: 20 },
+            status: 'online',
+            interfaces: [
+              { id: 'fa0/1', name: 'FastEthernet0/1', kind: 'ethernet', status: 'down', macAddress: '02:00:00:02:01:00' },
+            ],
+            config: { interfaces: {} },
+          },
+        ],
+        connections: [],
+      },
+    }
+    backing.setItem(STORAGE_KEYS.workspace, JSON.stringify(legacy))
+    const loaded = loadWorkspace(storage, emptyTopology)
+    expect(loaded.status).toBe('restored')
+    expect(loaded.topology.devices).toHaveLength(2)
+    expect(loaded.topology.devices[0]?.config).toEqual({ interfaces: {} })
+    expect(loaded.topology.devices[1]?.config).toEqual({ interfaces: {} })
+  })
+
+  it('persists Phase 3 interface descriptions and switch management configuration', () => {
+    const { storage } = fresh()
+    const demo = createDemoTopology()
+    const router = demo.devices.find((d) => d.id === 'router-1')!
+    const sw = demo.devices.find((d) => d.id === 'switch-1')!
+    router.config.interfaces['gi0/0'] = {
+      ipv4Address: '192.168.1.1',
+      subnetMask: '255.255.255.0',
+      description: 'LAN gateway',
+    }
+    sw.config.management = {
+      ipv4Address: '192.168.1.2',
+      subnetMask: '255.255.255.0',
+      defaultGateway: '192.168.1.1',
+    }
+    expect(saveWorkspace(storage, demo, 4321)).toBe(true)
+    const loaded = loadWorkspace(storage, emptyTopology)
+    expect(loaded.status).toBe('restored')
+    expect(loaded.topology.devices.find((d) => d.id === 'router-1')?.config.interfaces['gi0/0']).toEqual({
+      ipv4Address: '192.168.1.1',
+      subnetMask: '255.255.255.0',
+      description: 'LAN gateway',
+    })
+    expect(loaded.topology.devices.find((d) => d.id === 'switch-1')?.config.management).toEqual({
+      ipv4Address: '192.168.1.2',
+      subnetMask: '255.255.255.0',
+      defaultGateway: '192.168.1.1',
+    })
+  })
 })
