@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDemoTopology } from '../../engine/topology/demoTopology'
+import { createFirewallScenario } from '../packets/scenarioTopology'
 import { emptyTopology } from '../../engine/topology/operations'
 import { validateTopology } from '../../engine/topology/validateTopology'
 import { createMemoryStorage, createSafeStorage } from '../../lib/storage'
@@ -146,5 +147,41 @@ describe('workspace persistence', () => {
       subnetMask: '255.255.255.0',
       defaultGateway: '192.168.1.1',
     })
+  })
+})
+
+describe('workspace persistence: firewall rules (Phase 5)', () => {
+  it('round-trips the firewall scenario including its rule list', () => {
+    const { storage } = fresh()
+    const scenario = createFirewallScenario()
+    expect(saveWorkspace(storage, scenario, 5)).toBe(true)
+    const loaded = loadWorkspace(storage, emptyTopology)
+    expect(loaded.status).toBe('restored')
+    const firewall = loaded.topology.devices.find((device) => device.id === 'firewall-1')
+    expect(firewall?.config.firewall?.rules).toEqual(scenario.devices.find((device) => device.id === 'firewall-1')?.config.firewall?.rules)
+  })
+
+  it('drops malformed firewall rules instead of failing the load', () => {
+    const { backing } = fresh()
+    const scenario = createFirewallScenario()
+    const raw = JSON.parse(JSON.stringify({ topology: scenario })) as { topology: { devices: { id: string; config: Record<string, unknown> }[] } }
+    const firewall = raw.topology.devices.find((device) => device.id === 'firewall-1')
+    if (!firewall) throw new Error('fixture broken')
+    firewall.config.firewall = {
+      rules: [{ id: 'keep', action: 'allow', protocol: 'icmp' }, { action: 'explode' }, 42],
+      defaultAction: 'allow',
+    }
+    backing.setItem(STORAGE_KEYS.workspace, JSON.stringify({ version: 1, savedAt: 0, topology: raw.topology }))
+    const loaded = loadWorkspace(createSafeStorage(() => backing), emptyTopology)
+    expect(loaded.status).toBe('restored')
+    expect(loaded.topology.devices.find((device) => device.id === 'firewall-1')?.config.firewall?.rules.map((rule) => rule.id)).toEqual(['keep'])
+  })
+
+  it('keeps workspaces without firewall configuration untouched', () => {
+    const { storage } = fresh()
+    const demo = createDemoTopology()
+    saveWorkspace(storage, demo, 7)
+    const loaded = loadWorkspace(storage, emptyTopology)
+    expect(loaded.topology.devices.every((device) => device.config.firewall === undefined)).toBe(true)
   })
 })

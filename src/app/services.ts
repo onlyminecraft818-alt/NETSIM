@@ -3,18 +3,21 @@ import { createSafeStorage, type SafeStorage } from '../lib/storage'
 import { STORAGE_KEYS } from '../lib/storageKeys'
 import { LogStore } from '../features/logs/logStore'
 import { TopologyStore } from '../features/topology/topologyStore'
+import { PacketSimulatorStore } from '../features/packets/simulationStore'
 import { SettingsStore, themeLabel } from '../features/settings/settingsStore'
 
 /**
- * The long-lived objects of the application: persistence, settings and logs.
- * They are created once and shared with components through a React context,
- * which keeps every piece independent from React and easy to replace in tests.
+ * The long-lived objects of the application: persistence, settings, logs,
+ * workspace topology and the packet simulator. They are created once and
+ * shared with components through a React context, which keeps every piece
+ * independent from React and easy to replace in tests.
  */
 export interface AppServices {
   readonly storage: SafeStorage
   readonly settings: SettingsStore
   readonly logs: LogStore
   readonly topology: TopologyStore
+  readonly simulator: PacketSimulatorStore
 }
 
 export interface CreateServicesOptions {
@@ -62,8 +65,9 @@ export function createServices(storage: SafeStorage, options: CreateServicesOpti
   }
 
   const topology = new TopologyStore(storage, logs)
+  const simulator = new PacketSimulatorStore(logs)
 
-  return { storage, settings, logs, topology }
+  return { storage, settings, logs, topology, simulator }
 }
 
 let defaultServices: AppServices | undefined

@@ -21,7 +21,7 @@ export function ApplicationStatus() {
     ['Build', buildMode()],
     ['Theme', theme],
     ['Local storage', storage.isAvailable ? 'Available' : 'Unavailable'],
-    ['Simulation engine', 'Not available yet'],
+    ['Simulation engine', 'Available — Packet Simulator'],
     ['Development phase', `Phase ${CURRENT_PHASE} of ${TOTAL_PHASES}`],
   ]
 
@@ -41,8 +41,8 @@ export function ApplicationStatus() {
         ))}
       </dl>
       <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-ink-muted">
-        {storageNote} This build contains Phase {CURRENT_PHASE} of {TOTAL_PHASES}, the foundation; packet simulation
-        arrives in Phase 4.
+        {storageNote} This build contains Phase {CURRENT_PHASE} of {TOTAL_PHASES}; packet simulation and firewall
+        rules are live, VLANs arrive in Phase 6.
       </p>
     </div>
   )

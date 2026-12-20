@@ -238,3 +238,65 @@
 .netsim-editor .react-flow__edge.selected .react-flow__edge-path {
   stroke-width: 3.5;
 }
+
+/*
+ * Packet simulator canvas. Journey markers live on the device nodes, link
+ * states on the edges. The global reduced-motion rule silences the pulse.
+ */
+.netsim-sim .netsim-edge-active .react-flow__edge-path {
+  stroke: var(--ns-accent);
+  stroke-width: 3;
+}
+.netsim-sim .netsim-edge-traversed .react-flow__edge-path {
+  stroke: var(--ns-success);
+  opacity: 0.85;
+}
+.netsim-sim .netsim-edge-failed .react-flow__edge-path,
+.netsim-sim .netsim-edge-down .react-flow__edge-path {
+  stroke: var(--ns-danger);
+  stroke-dasharray: 6 5;
+  opacity: 0.8;
+}
+
+@keyframes netsim-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ns-accent) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--ns-accent) 0%, transparent);
+  }
+}
+
+.netsim-sim .netsim-marker-current {
+  outline: 2px solid var(--ns-accent);
+  animation: netsim-pulse 1.2s ease-in-out infinite;
+}
+.netsim-sim .netsim-marker-source {
+  outline: 2px solid var(--ns-accent-strong);
+}
+.netsim-sim .netsim-marker-destination {
+  outline: 2px solid var(--ns-success);
+}
+.netsim-sim .netsim-marker-visited {
+  outline: 1px dashed var(--ns-line-strong);
+}
+.netsim-sim .netsim-marker-dropped {
+  outline: 2px solid var(--ns-danger);
+}
+
+/* The marker chip on a device node. */
+.netsim-sim .netsim-marker-chip {
+  position: absolute;
+  top: -10px;
+  left: 10px;
+  z-index: 1;
+  border-radius: 6px;
+  border: 1px solid var(--ns-line-strong);
+  background: var(--ns-surface);
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ns-ink);
+}

@@ -38,6 +38,8 @@ describe('route table', () => {
     }
     expect(ROUTES.filter((route) => route.status === 'available').map((route) => route.id)).toEqual([
       'dashboard',
+      'simulator',
+      'firewall',
       'settings',
     ])
   })

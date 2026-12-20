@@ -12,10 +12,13 @@ export interface DeviceConfigCapabilities {
   interfaceDescription: boolean
   /** Whether interfaces can be administratively enabled or disabled. */
   interfaceToggle: boolean
+  /** Whether the device holds an ordered firewall rule list (Phase 5). */
+  firewallRules: boolean
 }
 
 const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
   pc: {
+    firewallRules: false,
     interfaceIpv4: true,
     defaultGateway: true,
     management: false,
@@ -23,6 +26,7 @@ const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
     interfaceToggle: true,
   },
   laptop: {
+    firewallRules: false,
     interfaceIpv4: true,
     defaultGateway: true,
     management: false,
@@ -30,6 +34,7 @@ const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
     interfaceToggle: true,
   },
   server: {
+    firewallRules: false,
     interfaceIpv4: true,
     defaultGateway: true,
     management: false,
@@ -37,6 +42,7 @@ const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
     interfaceToggle: true,
   },
   printer: {
+    firewallRules: false,
     interfaceIpv4: true,
     defaultGateway: true,
     management: false,
@@ -44,6 +50,7 @@ const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
     interfaceToggle: true,
   },
   router: {
+    firewallRules: false,
     interfaceIpv4: true,
     defaultGateway: false,
     management: false,
@@ -51,6 +58,7 @@ const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
     interfaceToggle: true,
   },
   'switch-l2': {
+    firewallRules: false,
     interfaceIpv4: false,
     defaultGateway: false,
     management: true,
@@ -58,6 +66,7 @@ const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
     interfaceToggle: true,
   },
   'switch-l3': {
+    firewallRules: false,
     interfaceIpv4: true,
     defaultGateway: false,
     management: true,
@@ -65,6 +74,7 @@ const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
     interfaceToggle: true,
   },
   firewall: {
+    firewallRules: true,
     interfaceIpv4: true,
     defaultGateway: false,
     management: true,
@@ -72,6 +82,7 @@ const CAPABILITIES: Record<DeviceType, DeviceConfigCapabilities> = {
     interfaceToggle: true,
   },
   'access-point': {
+    firewallRules: false,
     interfaceIpv4: false,
     defaultGateway: false,
     management: true,

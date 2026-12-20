@@ -10,6 +10,7 @@ import {
   type ConfigFieldErrors,
 } from '../../engine/config/validation'
 import { connectionsForDevice, describeEndpoint, usesInterface } from '../../engine/topology/selectors'
+import { FirewallRulesSection } from './FirewallRulesSection'
 import type { Device, DeviceInterface, InterfaceConfig, InterfaceStatus, ManagementConfig, Topology } from '../../engine/types'
 import type { TopologyStore } from '../../features/topology/topologyStore'
 import { Badge, type BadgeTone } from '../ui/Badge'
@@ -412,6 +413,9 @@ export function ConfigurationSection({ device, topology, store }: ConfigurationS
           store={store}
         />
       )}
+
+      {/* Ordered firewall rule list (Phase 5, firewalls only) */}
+      {capabilities.firewallRules && <FirewallRulesSection device={device} store={store} idPrefix={`fw-${device.id}`} />}
 
       {/* Interfaces list with status toggle & expandable config */}
       <div className="flex flex-col gap-2">

@@ -118,7 +118,7 @@ export function Sidebar({ currentRouteId, open, onClose, onNavigate }: SidebarPr
             <div className="h-full rounded-full bg-accent" style={{ width: `${(CURRENT_PHASE / TOTAL_PHASES) * 100}%` }} />
           </div>
           <p className="mt-2 text-xs leading-5 text-ink-subtle">
-            Foundation complete. Next: the interactive topology builder in Phase 2.
+            Phases 1–5 complete. Next: VLANs and static routing in Phase 6.
           </p>
         </div>
       </aside>

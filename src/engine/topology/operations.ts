@@ -5,6 +5,7 @@
  */
 import { createUniqueDeviceInterfaces, DEVICE_CATALOG, getDeviceCatalogEntry } from '../catalog/deviceCatalog'
 import { getDeviceConfigCapabilities } from '../config/capabilities'
+import { validateFirewallConfig, ANY_NETWORK } from '../../features/firewall/firewall'
 import {
   validateInterfaceConfig,
   validateManagementConfig,
@@ -14,6 +15,7 @@ import type {
   Connection,
   ConnectionType,
   Device,
+  FirewallConfig,
   DeviceInterface,
   DeviceType,
   InterfaceConfig,
@@ -517,4 +519,38 @@ export function clearManagementConfig(topology: Topology, deviceId: string): Top
 /** The empty workspace. */
 export function emptyTopology(): Topology {
   return { devices: [], connections: [] }
+}
+
+/* ---------- Phase 5: firewall rules ---------- */
+
+/** Validates and stores the ordered rule list of one firewall. */
+export function updateFirewallConfig(topology: Topology, deviceId: string, rawConfig: FirewallConfig): ConfigUpdateResult {
+  const device = findDevice(topology, deviceId)
+  if (!device) {
+    return { ok: false, message: 'The selected device no longer exists.', errors: {} }
+  }
+  const capabilities = getDeviceConfigCapabilities(device.type)
+  if (!capabilities.firewallRules) {
+    return { ok: false, message: 'This device type does not hold firewall rules.', errors: {} }
+  }
+  const normalized: FirewallConfig = {
+    rules: rawConfig.rules.map((rule, index) => ({
+      ...rule,
+      id: rule.id.trim().length > 0 ? rule.id.trim() : createId('fw'),
+      protocol: rule.protocol,
+      sourceNetwork: rule.sourceNetwork.trim().length > 0 ? rule.sourceNetwork.trim().toLowerCase() : ANY_NETWORK,
+      destinationNetwork: rule.destinationNetwork.trim().length > 0 ? rule.destinationNetwork.trim().toLowerCase() : ANY_NETWORK,
+      ...(rule.description !== undefined && rule.description.trim().length > 0 ? { description: rule.description.trim().slice(0, 64) } : {}),
+      ...(index >= 0 ? {} : {}),
+    })),
+    defaultAction: rawConfig.defaultAction === 'block' ? 'block' : 'allow',
+  }
+  const messages = validateFirewallConfig(normalized)
+  if (messages.length > 0) {
+    return { ok: false, message: messages[0] ?? 'The firewall configuration is invalid.', errors: {} }
+  }
+  const devices = topology.devices.map((candidate) =>
+    candidate.id !== deviceId ? candidate : { ...candidate, config: { ...candidate.config, firewall: normalized } },
+  )
+  return { ok: true, topology: { devices, connections: topology.connections } }
 }

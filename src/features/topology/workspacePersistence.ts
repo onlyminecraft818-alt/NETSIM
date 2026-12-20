@@ -1,5 +1,6 @@
 import { isDeviceType } from '../../engine/catalog/deviceCatalog'
 import { recomputeLinkState } from '../../engine/topology/operations'
+import { decodeFirewallConfig } from '../firewall/firewall'
 import { validateTopology } from '../../engine/topology/validateTopology'
 import type { Connection, Device, DeviceInterface, Topology } from '../../engine/types'
 import type { SafeStorage } from '../../lib/storage'
@@ -58,6 +59,10 @@ function decodeConfig(raw: unknown): Device['config'] {
     if (Object.keys(decodedMgmt).length > 0) {
       config.management = decodedMgmt
     }
+  }
+  const firewall = decodeFirewallConfig(isRecord(raw) ? raw.firewall : undefined)
+  if (firewall && (firewall.rules.length > 0 || firewall.defaultAction === 'block')) {
+    config.firewall = firewall
   }
   return config
 }

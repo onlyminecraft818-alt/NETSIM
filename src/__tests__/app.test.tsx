@@ -43,8 +43,8 @@ describe('application frame', () => {
       'Dashboard',
       'Network WorkspacePhase 2',
       'DevicesPhase 2',
-      'Packet SimulatorPhase 4',
-      'FirewallPhase 5',
+      'Packet Simulator',
+      'Firewall',
       'Network MonitoringPhase 7',
       'CCNA LabsPhase 8',
       'Settings',
@@ -186,9 +186,9 @@ describe('dashboard', () => {
     const status = screen.getByRole('region', { name: 'Application status' })
     expect(status).toHaveTextContent('NETSIM 0.1.0')
     expect(status).toHaveTextContent('Development')
-    expect(status).toHaveTextContent('Phase 1 of 8')
-    expect(status).toHaveTextContent('Not available yet')
-    expect(status).toHaveTextContent('packet simulation arrives in Phase 4.')
+    expect(status).toHaveTextContent('Phase 5 of 8')
+    expect(status).toHaveTextContent('Available — Packet Simulator')
+    expect(status).toHaveTextContent('packet simulation and firewall rules are live')
   })
 })
 
@@ -457,8 +457,6 @@ describe('settings', () => {
 
 describe('sections of later phases', () => {
   it.each([
-    ['simulator', 'Packet Simulator', 4],
-    ['firewall', 'Firewall', 5],
     ['labs', 'CCNA Labs', 8],
   ] as const)('describes %s as planned for Phase %i without any control', (id, title, phase) => {
     renderApp()
@@ -484,7 +482,7 @@ describe('sections of later phases', () => {
 
   it('links from a planned page to a working section', async () => {
     renderApp()
-    goTo('simulator')
+    goTo('labs')
     fireEvent.click(within(main()).getByRole('link', { name: /Device Catalog/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Device Catalog' })).toBeInTheDocument()
   })

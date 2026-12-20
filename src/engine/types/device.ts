@@ -59,6 +59,31 @@ export interface ManagementConfig {
   defaultGateway?: string
 }
 
+/** A single firewall rule. Rules are evaluated top down; the first enabled rule that matches decides. */
+export interface FirewallRule {
+  id: string
+  /** What happens to a packet this rule matches. */
+  action: 'allow' | 'block'
+  /** Protocol the rule applies to; `any` matches every protocol. Ports are not simulated in NETSIM. */
+  protocol: 'any' | 'icmp' | 'tcp' | 'udp'
+  /** Source network in CIDR notation (`192.168.1.0/24`) or a plain address (`/32`); `any` matches everything. */
+  sourceNetwork: string
+  /** Destination network in CIDR notation, a plain address, or `any`. */
+  destinationNetwork: string
+  /** Disabled rules are skipped during evaluation but kept in the list. */
+  enabled: boolean
+  /** Optional operator label shown in the rule list and the logs. */
+  description?: string
+}
+
+/** Device-level firewall configuration (firewalls only, Phase 5). */
+export interface FirewallConfig {
+  /** Ordered rule list, evaluated top down. */
+  rules: FirewallRule[]
+  /** Applied when no enabled rule matches: `allow` (default) or `block`. */
+  defaultAction: 'allow' | 'block'
+}
+
 /**
  * Type-specific device settings stored inside topology state so undo/redo and
  * localStorage persistence cover all device configuration.
@@ -68,6 +93,8 @@ export interface DeviceConfig {
   interfaces: Record<string, InterfaceConfig>
   /** Optional management IPv4 settings for infrastructure devices. */
   management?: ManagementConfig
+  /** Optional ordered firewall rules (firewalls only, Phase 5). */
+  firewall?: FirewallConfig
 }
 
 /** A device placed on the workspace canvas. */

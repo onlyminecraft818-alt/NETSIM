@@ -90,12 +90,13 @@ export function MonitoringPage() {
       <PageHeader
         title="Network Monitoring"
         badge={<Badge>Application logs</Badge>}
-        description="Search, filter and export the activity and system logs. Packet statistics, traffic history and firewall logs arrive in Phase 7."
+        description="Search, filter and export the activity and system logs. Firewall decisions are recorded here since Phase 5 under the source `firewall`; packet statistics and traffic history arrive in Phase 7."
       />
 
       <Notice tone="info" title="Packet monitoring arrives in Phase 7" className="lg:max-w-4xl">
-        These logs record the application itself, for example theme changes or exported logs. Network events
-        such as packets sent, received, dropped or blocked appear here once the simulation engine exists.
+        These logs record the application and the workspaces, and since Phase 5 also every firewall verdict:
+        run the Packet Simulator against a firewall and its allowed and blocked decisions appear under the
+        source `firewall`. Packet statistics and traffic history arrive in Phase 7.
       </Notice>
 
       <Card

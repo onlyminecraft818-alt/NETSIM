@@ -1,5 +1,3 @@
-
-
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
   Background,
@@ -44,17 +42,9 @@ export interface EditorCanvasProps {
 export function EditorCanvas({ store, options, className, onConnectionRejected }: EditorCanvasProps) {
   const { ref, size } = useElementSize<HTMLDivElement>()
   const measured = size.width > 0 && size.height > 0
-
   return (
     <div ref={ref} className={cx('netsim-flow netsim-editor overflow-hidden rounded-lg border border-line', className)}>
-      {measured && (
-        <Flow
-          store={store}
-          options={options}
-          miniMapShown={isMiniMapShown(options.showMiniMap, size)}
-          onConnectionRejected={onConnectionRejected}
-        />
-      )}
+      {measured && <Flow store={store} options={options} miniMapShown={isMiniMapShown(options.showMiniMap, size)} onConnectionRejected={onConnectionRejected} />}
     </div>
   )
 }
@@ -73,17 +63,10 @@ function Flow({ store, options, miniMapShown, onConnectionRejected }: FlowProps)
   const fitViewOptions = useMemo(() => canvasFitViewOptions(miniMapShown), [miniMapShown])
 
   const desired = useMemo(
-    () =>
-      toEditorElements(
-        state.topology,
-        { deviceId: state.selectedDeviceId, connectionId: state.selectedConnectionId },
-        options.animate,
-      ),
+    () => toEditorElements(state.topology, { deviceId: state.selectedDeviceId, connectionId: state.selectedConnectionId }, options.animate),
     [state.topology, state.selectedDeviceId, state.selectedConnectionId, options.animate],
   )
-
   const [nodes, setNodes] = useState<EditorFlowNode[]>(desired.nodes)
-
   useEffect(() => {
     setNodes((previous) => mergeNodes(previous, desired.nodes))
   }, [desired.nodes])
@@ -91,7 +74,6 @@ function Flow({ store, options, miniMapShown, onConnectionRejected }: FlowProps)
   // Fit the view when a workspace goes from empty to filled (demo load, undo of a clear).
   const deviceCount = state.topology.devices.length
   const previousCount = useRef(deviceCount)
-
   useEffect(() => {
     const wasEmpty = previousCount.current === 0
     previousCount.current = deviceCount
@@ -104,15 +86,11 @@ function Flow({ store, options, miniMapShown, onConnectionRejected }: FlowProps)
       for (const change of changes.toArray()) {
         if (change.type === 'select' || change.type === 'remove') changes.remove(change)
       }
-
       const moves: Record<string, { x: number; y: number }> = {}
-
       for (const change of changes.getByType('position')) {
         if (change.position) moves[change.id] = change.position
       }
-
       setNodes((previous) => changes.applyTo(previous))
-
       if (Object.keys(moves).length > 0) store.previewMove(moves)
     },
     [store],
@@ -136,15 +114,9 @@ function Flow({ store, options, miniMapShown, onConnectionRejected }: FlowProps)
     (event: DragEvent) => {
       const type = event.dataTransfer.getData(DEVICE_DRAG_TYPE)
       if (!isDeviceType(type)) return
-
       event.preventDefault()
-
       const point = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-
-      store.addDevice(type, {
-        x: point.x - NODE_SIZE.width / 2,
-        y: point.y - NODE_SIZE.height / 2,
-      })
+      store.addDevice(type, { x: point.x - NODE_SIZE.width / 2, y: point.y - NODE_SIZE.height / 2 })
     },
     [screenToFlowPosition, store],
   )
@@ -176,45 +148,21 @@ function Flow({ store, options, miniMapShown, onConnectionRejected }: FlowProps)
       nodesDraggable
       elementsSelectable
       preventScrolling
-      role="application"
       aria-label="Network topology editor"
     >
-      {options.showGrid && (
-        <Background
-          variant={BackgroundVariant.Lines}
-          gap={24}
-          lineWidth={1}
-        />
-      )}
-
+      {options.showGrid && <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} />}
       {deviceCount === 0 && (
         <Panel position="top-center" className="mt-24">
           <div className="max-w-xs rounded-lg border border-line bg-surface px-4 py-3 text-center shadow-card">
             <p className="text-sm font-medium text-ink">The workspace is empty</p>
-            <p className="mt-1 text-xs leading-5 text-ink-muted">
-              Drag a device from the toolbox onto the canvas, or start from the demo network.
-            </p>
-            <Button
-              size="sm"
-              variant="primary"
-              className="mt-3"
-              onClick={() => store.loadDemo()}
-            >
+            <p className="mt-1 text-xs leading-5 text-ink-muted">Drag a device from the toolbox onto the canvas, or start from the demo network.</p>
+            <Button size="sm" variant="primary" className="mt-3" onClick={() => store.loadDemo()}>
               Load demo network
             </Button>
           </div>
         </Panel>
       )}
-
-      {miniMapShown && (
-        <MiniMap
-          ariaLabel="Network topology mini-map"
-          pannable
-          zoomable
-        />
-      )}
+      {miniMapShown && <MiniMap ariaLabel="Network topology mini-map" pannable zoomable />}
     </ReactFlow>
   )
 }
-
-

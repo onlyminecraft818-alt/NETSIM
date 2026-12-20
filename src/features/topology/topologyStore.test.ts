@@ -332,3 +332,43 @@ describe('TopologyStore: Phase 3 configuration', () => {
     expect(store.getState().past.length).toBe(pastBefore)
   })
 })
+
+describe('TopologyStore: firewall rules (Phase 5)', () => {
+  it('saves a valid rule list as one undoable step and logs it', () => {
+    const { store, logs } = makeStore()
+    const fw = store.addDevice('firewall', at(0))
+    const config: import('../../engine/types').FirewallConfig = {
+      rules: [{ id: 'fw-1', action: 'block', protocol: 'tcp', sourceNetwork: '10.0.0.0/8', destinationNetwork: 'any', enabled: true, description: 'no tcp' }],
+      defaultAction: 'allow',
+    }
+    expect(store.updateFirewallConfig(fw.id, config)).toEqual({ ok: true })
+    expect(store.topology.devices[0]?.config.firewall?.rules).toHaveLength(1)
+    expect(store.canUndo).toBe(true)
+    expect(logs.getState().entries.at(-1)).toMatchObject({ level: 'success', source: 'topology', message: 'Saved firewall rules for Firewall-1.' })
+    store.undo()
+    expect(store.topology.devices[0]?.config.firewall).toBeUndefined()
+  })
+
+  it('rejects invalid networks and non-firewall devices', () => {
+    const { store } = makeStore()
+    const pc = store.addDevice('pc', at(0))
+    const fw = store.addDevice('firewall', at(200))
+    expect(store.updateFirewallConfig(pc.id, { rules: [], defaultAction: 'allow' }).ok).toBe(false)
+    const result = store.updateFirewallConfig(fw.id, {
+      rules: [{ id: 'fw-1', action: 'block', protocol: 'any', sourceNetwork: '192.168.1.300', destinationNetwork: 'any', enabled: true }],
+      defaultAction: 'allow',
+    })
+    expect(result.ok).toBe(false)
+    expect(store.topology.devices[1]?.config.firewall).toBeUndefined()
+  })
+
+  it('loads the firewall demo scenario with a configured firewall', () => {
+    const { store } = makeStore()
+    store.loadFirewallScenario()
+    const firewall = store.topology.devices.find((device) => device.id === 'firewall-1')
+    expect(firewall?.config.firewall?.rules).toHaveLength(2)
+    expect(firewall?.config.firewall?.defaultAction).toBe('allow')
+    expect(store.topology.connections).toHaveLength(5)
+    expect(validateTopology(store.topology)).toEqual([])
+  })
+})

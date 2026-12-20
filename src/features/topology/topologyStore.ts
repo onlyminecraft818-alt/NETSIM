@@ -1,4 +1,6 @@
 import { createDemoTopology, DEMO_NETWORK_NAME } from '../../engine/topology/demoTopology'
+import { createFirewallScenario, createPacketScenario, FIREWALL_SCENARIO_NAME, SCENARIO_NAME } from '../packets/scenarioTopology'
+import { summarizeFirewall } from '../firewall/firewall'
 import {
   addConnection,
   addDevice,
@@ -11,13 +13,14 @@ import {
   renameDevice,
   setDeviceStatus,
   setInterfaceEnabled,
+  updateFirewallConfig,
   updateInterfaceConfig,
   updateManagementConfig,
   type ConfigUpdateResult,
   type PortChoice,
 } from '../../engine/topology/operations'
 import { describeEndpoint, findDevice, findInterface } from '../../engine/topology/selectors'
-import type { Connection, Device, DeviceType, InterfaceConfig, ManagementConfig, Point, Topology } from '../../engine/types'
+import type { Connection, Device, DeviceType, FirewallConfig, InterfaceConfig, ManagementConfig, Point, Topology } from '../../engine/types'
 import { createStore, type Store } from '../../lib/store'
 import type { SafeStorage } from '../../lib/storage'
 import type { LogStore } from '../logs/logStore'
@@ -226,6 +229,30 @@ export class TopologyStore {
     return { ok: true }
   }
 
+  /** Saves the ordered rule list of one firewall as one undoable step. */
+  updateFirewallConfig(deviceId: string, config: FirewallConfig): { ok: true } | { ok: false; message: string } {
+    const device = findDevice(this.topology, deviceId)
+    const result = updateFirewallConfig(this.topology, deviceId, config)
+    if (!result.ok) {
+      this.log('warning', 'Firewall rules rejected.', result.message)
+      return { ok: false, message: result.message }
+    }
+    const prev = device?.config.firewall
+    const next = findDevice(result.topology, deviceId)?.config.firewall
+    if (JSON.stringify(prev) !== JSON.stringify(next)) {
+      this.commit(result.topology)
+      if (device) {
+        const summary = summarizeFirewall(next)
+        this.log(
+          'success',
+          `Saved firewall rules for ${device.name}.`,
+          `${summary.rules} rule${summary.rules === 1 ? '' : 's'} (${summary.enabledRules} enabled), default action ${summary.defaultAction}.`,
+        )
+      }
+    }
+    return { ok: true }
+  }
+
   clearManagementConfig(deviceId: string): void {
     const device = findDevice(this.topology, deviceId)
     const next = clearManagementConfig(this.topology, deviceId)
@@ -296,6 +323,22 @@ export class TopologyStore {
   loadDemo(): void {
     this.commit(createDemoTopology(), { selectedDeviceId: null, selectedConnectionId: null })
     this.log('info', `Loaded the ${DEMO_NETWORK_NAME}.`, 'Three PCs, one switch, one router and one server.')
+  }
+
+  /**
+   * Replaces the workspace with the configured packet-simulation scenario
+   * (undoable): the demo network plus a complete Phase 3 IPv4 plan, so the
+   * Packet Simulator has a ready-to-run network.
+   */
+  loadPacketScenario(): void {
+    this.commit(createPacketScenario(), { selectedDeviceId: null, selectedConnectionId: null })
+    this.log('info', `Loaded the ${SCENARIO_NAME}.`, 'Two subnets with IPv4 addresses and default gateways, ready for packet simulation.')
+  }
+
+  /** Replaces the workspace with the firewall demo scenario (undoable): two zones separated by a configured firewall. */
+  loadFirewallScenario(): void {
+    this.commit(createFirewallScenario(), { selectedDeviceId: null, selectedConnectionId: null })
+    this.log('info', `Loaded the ${FIREWALL_SCENARIO_NAME}.`, 'Two zones separated by Firewall-1 with an ordered rule list.')
   }
 
   /** Removes every device and connection (undoable). */
