@@ -44,9 +44,8 @@ export function DevicesPage() {
         description="The devices NETSIM can place on a topology, with their ports and the configuration options later phases add."
       />
 
-      <Notice tone="info" title="Browsing only in Phase 1" className="lg:max-w-4xl">
-        The catalog introduces every device type. Placing devices on the workspace and connecting them arrives in
-        Phase 2, device configuration in Phase 3.
+      <Notice tone="info" title="Device catalog" className="lg:max-w-4xl">
+        Explore available end devices and network devices, their interfaces, ports, and configuration capabilities. Add devices to your topology and use the simulator to explore network behaviour.
       </Notice>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
